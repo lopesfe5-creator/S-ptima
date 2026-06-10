@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Séptima — Agendamento</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f4f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .app {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 1.5rem 1.25rem 2rem;
+      box-shadow: 0 4px 32px rgba(0,0,0,0.08);
+      margin: 1rem auto;
+    }
+    .header { text-align: center; padding-bottom: 1.25rem; }
+    .logo-svg { display: block; margin: 0 auto 0.25rem; }
+    .tagline { font-size: 12px; color: #999; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 4px; }
+
+    .step-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 1.5rem; }
+    .step-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; border: 1.5px solid #ddd; background: #fafafa; color: #aaa; transition: all 0.2s; }
+    .step-dot.active { background: #1a1a1a; border-color: #1a1a1a; color: #C9A84C; }
+    .step-dot.done { background: #C9A84C; border-color: #C9A84C; color: #fff; }
+    .step-line { flex: 1; max-width: 40px; height: 1px; background: #e8e8e8; }
+
+    .card { background: #faf9f7; border: 1px solid #ece9e2; border-radius: 14px; padding: 1.25rem; margin-bottom: 1rem; }
+    .section-label { font-size: 10px; font-weight: 700; color: #aaa; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 14px; }
+
+    .service-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .service-btn { padding: 13px 10px; border: 1.5px solid #e8e5dc; border-radius: 12px; background: #fff; cursor: pointer; text-align: left; transition: all 0.15s; }
+    .service-btn:hover { border-color: #C9A84C; background: #fdf9ee; }
+    .service-btn.selected { border-color: #C9A84C; background: #fdf9ee; box-shadow: 0 0 0 3px rgba(201,168,76,0.15); }
+    .service-name { font-size: 13px; font-weight: 600; color: #1a1a1a; display: block; }
+    .service-price { font-size: 12px; color: #666; margin-top: 3px; display: block; }
+    .service-duration { font-size: 11px; color: #C9A84C; margin-top: 2px; display: block; font-weight: 500; }
+
+    .calendar-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .calendar-nav button { background: none; border: 1px solid #e8e5dc; cursor: pointer; padding: 5px 12px; font-size: 16px; color: #666; border-radius: 8px; transition: background 0.15s; }
+    .calendar-nav button:hover { background: #f5f0e0; }
+    .calendar-month { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .cal-day-name { font-size: 10px; color: #aaa; text-align: center; padding: 4px 0; font-weight: 600; letter-spacing: 0.5px; }
+    .cal-day { height: 36px; display: flex; align-items: center; justify-content: center; font-size: 13px; border-radius: 8px; cursor: pointer; color: #1a1a1a; transition: all 0.15s; position: relative; }
+    .cal-day:hover:not(.disabled):not(.empty) { background: #fdf9ee; }
+    .cal-day.today { font-weight: 700; color: #C9A84C; }
+    .cal-day.selected { background: #1a1a1a !important; color: #C9A84C !important; font-weight: 600; }
+    .cal-day.disabled { color: #ccc; cursor: default; }
+    .cal-day.empty { cursor: default; }
+    .cal-day.has-slots::after { content: ''; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: #C9A84C; }
+
+    .slots-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .slot-btn { padding: 10px 6px; border: 1.5px solid #e8e5dc; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; font-weight: 600; color: #1a1a1a; text-align: center; transition: all 0.15s; }
+    .slot-btn:hover { border-color: #C9A84C; background: #fdf9ee; }
+    .slot-btn.selected { background: #1a1a1a; border-color: #1a1a1a; color: #C9A84C; }
+    .slot-btn.unavailable { opacity: 0.3; cursor: default; text-decoration: line-through; color: #aaa; }
+
+    .form-group { margin-bottom: 13px; }
+    .form-label { font-size: 11px; color: #888; margin-bottom: 5px; display: block; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase; }
+    .form-input { width: 100%; padding: 11px 13px; border: 1.5px solid #e8e5dc; border-radius: 10px; font-size: 14px; background: #fff; color: #1a1a1a; outline: none; font-family: inherit; transition: border-color 0.15s; }
+    .form-input:focus { border-color: #C9A84C; box-shadow: 0 0 0 3px rgba(201,168,76,0.12); }
+    .form-input::placeholder { color: #bbb; }
+
+    .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0ece2; font-size: 13px; }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-label { color: #999; }
+    .summary-value { font-weight: 600; color: #1a1a1a; text-align: right; max-width: 60%; }
+
+    .btn-primary { width: 100%; padding: 14px; background: #1a1a1a; border: none; border-radius: 12px; color: #C9A84C; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; margin-top: 8px; letter-spacing: 0.5px; }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-primary:disabled { opacity: 0.3; cursor: default; }
+    .btn-secondary { width: 100%; padding: 12px; background: none; border: 1.5px solid #e8e5dc; border-radius: 12px; color: #888; font-size: 14px; cursor: pointer; font-family: inherit; margin-top: 8px; transition: background 0.15s; }
+    .btn-secondary:hover { background: #faf9f7; }
+
+    .btn-whatsapp { width: 100%; padding: 14px; background: #25D366; border: none; border-radius: 12px; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
+    .btn-whatsapp:hover { opacity: 0.9; }
+
+    .success-screen { text-align: center; padding: 1rem 0.5rem 0.5rem; }
+    .success-icon { width: 64px; height: 64px; border-radius: 50%; background: #fdf9ee; border: 2px solid #C9A84C; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 28px; }
+    .success-title { font-size: 20px; font-weight: 700; color: #1a1a1a; margin-bottom: 8px; }
+    .success-sub { font-size: 13px; color: #888; margin-bottom: 1.5rem; line-height: 1.7; }
+    .ticket { background: #faf9f7; border-radius: 14px; padding: 1rem; text-align: left; margin-bottom: 1rem; border-left: 3px solid #C9A84C; }
+
+    .hidden { display: none !important; }
+    .gold { color: #C9A84C; }
+
+    @media (max-width: 400px) {
+      .service-grid { grid-template-columns: 1fr; }
+      .slots-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <svg class="logo-svg" width="190" height="76" viewBox="0 0 190 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M55 30 C66 15, 92 11, 107 30 C92 49, 66 49, 55 30Z" stroke="#1a1a1a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+      <path d="M105 23 C114 18, 122 17, 128 21" stroke="#1a1a1a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <circle cx="81" cy="30" r="7.5" fill="#1a1a1a"/>
+      <path d="M91 15 C92 11, 95 9, 95 13 C95 16.5, 92 18.5, 91 15Z" fill="#C9A84C"/>
+      <text x="95" y="66" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="6" fill="#1a1a1a" font-weight="400">SÉPTIMA</text>
+    </svg>
+    <p class="tagline">Agende seu horário</p>
+  </div>
+
+  <div class="step-bar">
+    <div class="step-dot active" id="dot1">1</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot2">2</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot3">3</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot4">4</div>
+  </div>
+
+  <!-- STEP 1: Serviço -->
+  <div id="step1">
+    <div class="card">
+      <p class="section-label">Escolha o serviço</p>
+      <div class="service-grid">
+        <button class="service-btn" onclick="selectService(this,'Esmaltação simples','R$ 25','40 min')">
+          <span class="service-name">Esmaltação simples</span>
+          <span class="service-price">R$ 25</span>
+          <span class="service-duration">⏱ 40 min</span>
+        </button>
+        <button class="service-btn" onclick="selectService(this,'Esmaltação em gel','R$ 55','60 min')">
+          <span class="service-name">Esmaltação em gel</span>
+          <span class="service-price">R$ 55</span>
+          <span class="service-duration">⏱ 60 min</span>
+        </button>
+        <button class="service-btn" onclick="selectService(this,'Unhas de gel','R$ 120','90 min')">
+          <span class="service-name">Unhas de gel</span>
+          <span class="service-price">R$ 120</span>
+          <span class="service-duration">⏱ 90 min</span>
+        </button>
+        <button class="service-btn" onclick="selectService(this,'Alongamento acrílico','R$ 150','120 min')">
+          <span class="service-name">Alongamento acrílico</span>
+          <span class="service-price">R$ 150</span>
+          <span class="service-duration">⏱ 120 min</span>
+        </button>
+        <button class="service-btn" onclick="selectService(this,'Alongamento em fibra','R$ 160','120 min')">
+          <span class="service-name">Alongamento fibra</span>
+          <span class="service-price">R$ 160</span>
+          <span class="service-duration">⏱ 120 min</span>
+        </button>
+        <button class="service-btn" onclick="selectService(this,'Manicure completa','R$ 45','50 min')">
+          <span class="service-name">Manicure completa</span>
+          <span class="service-price">R$ 45</span>
+          <span class="service-duration">⏱ 50 min</span>
+        </button>
+      </div>
+    </div>
+    <button class="btn-primary" id="btn1" disabled onclick="goStep(2)">Próximo →</button>
+  </div>
+
+  <!-- STEP 2: Data e Horário -->
+  <div id="step2" class="hidden">
+    <div class="card">
+      <div class="calendar-nav">
+        <button onclick="changeMonth(-1)">‹</button>
+        <span class="calendar-month" id="calMonth"></span>
+        <button onclick="changeMonth(1)">›</button>
+      </div>
+      <div class="calendar-grid" id="calGrid"></div>
+    </div>
+    <div class="card hidden" id="slotsCard">
+      <p class="section-label">Horários disponíveis</p>
+      <div class="slots-grid" id="slotsGrid"></div>
+    </div>
+    <button class="btn-primary" id="btn2" disabled onclick="goStep(3)">Próximo →</button>
+    <button class="btn-secondary" onclick="goStep(1)">← Voltar</button>
+  </div>
+
+  <!-- STEP 3: Dados -->
+  <div id="step3" class="hidden">
+    <div class="card">
+      <p class="section-label">Seus dados</p>
+      <div class="form-group">
+        <label class="form-label">Nome completo</label>
+        <input class="form-input" id="inputNome" type="text" placeholder="Como prefere ser chamada?" oninput="checkForm()" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">WhatsApp</label>
+        <input class="form-input" id="inputTel" type="tel" placeholder="(00) 00000-0000" oninput="checkForm()" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Observações (opcional)</label>
+        <input class="form-input" id="inputObs" type="text" placeholder="Cor preferida, alergia, etc..." />
+      </div>
+    </div>
+    <button class="btn-primary" id="btn3" disabled onclick="goStep(4)">Revisar agendamento →</button>
+    <button class="btn-secondary" onclick="goStep(2)">← Voltar</button>
+  </div>
+
+  <!-- STEP 4: Confirmação -->
+  <div id="step4" class="hidden">
+    <div class="card">
+      <p class="section-label">Resumo do agendamento</p>
+      <div class="summary-row">
+        <span class="summary-label">Serviço</span>
+        <span class="summary-value" id="sumService"></span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">Data</span>
+        <span class="summary-value" id="sumDate"></span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">Horário</span>
+        <span class="summary-value" id="sumTime"></span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">Nome</span>
+        <span class="summary-value" id="sumName"></span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">WhatsApp</span>
+        <span class="summary-value" id="sumPhone"></span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">Valor</span>
+        <span class="summary-value gold" id="sumPrice"></span>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="confirmBook()">Confirmar agendamento ✓</button>
+    <button class="btn-secondary" onclick="goStep(3)">← Editar dados</button>
+  </div>
+
+  <!-- Sucesso -->
+  <div id="stepSuccess" class="hidden">
+    <div class="success-screen">
+      <svg class="logo-svg" width="150" height="60" viewBox="0 0 190 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M55 30 C66 15, 92 11, 107 30 C92 49, 66 49, 55 30Z" stroke="#1a1a1a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+        <path d="M105 23 C114 18, 122 17, 128 21" stroke="#1a1a1a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <circle cx="81" cy="30" r="7.5" fill="#1a1a1a"/>
+        <path d="M91 15 C92 11, 95 9, 95 13 C95 16.5, 92 18.5, 91 15Z" fill="#C9A84C"/>
+        <text x="95" y="66" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="6" fill="#1a1a1a" font-weight="400">SÉPTIMA</text>
+      </svg>
+      <div class="success-icon" style="margin-top:1.25rem;">✓</div>
+      <p class="success-title">Agendamento confirmado!</p>
+      <p class="success-sub">Clique abaixo para enviar os detalhes pelo WhatsApp e garantir sua vaga. 💬</p>
+      <div class="ticket">
+        <div class="summary-row">
+          <span class="summary-label">Serviço</span>
+          <span class="summary-value" id="tickService"></span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-label">Data e hora</span>
+          <span class="summary-value" id="tickDateTime"></span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-label">Valor</span>
+          <span class="summary-value gold" id="tickPrice"></span>
+        </div>
+      </div>
+      <a class="btn-whatsapp" id="btnWhatsapp" href="#" target="_blank">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.126 1.532 5.862L.044 23.956l6.293-1.648C8.003 23.424 9.966 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.898 0-3.667-.524-5.178-1.432l-.371-.22-3.844 1.006 1.025-3.738-.242-.386C2.551 15.73 2 13.93 2 12 2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+        Enviar pelo WhatsApp
+      </a>
+      <button class="btn-secondary" onclick="restart()">Fazer novo agendamento</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const WHATSAPP = '555591740572';
+  let state = { service:'', price:'', duration:'', date:null, time:'', name:'', phone:'', obs:'' };
+  let currentYear, currentMonth, selectedDateEl=null, selectedSlotEl=null;
+  const months = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const dayNames = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const unavailable = { 1:['09:00','14:00'], 3:['10:00','11:00','15:00'], 5:['09:00','16:00'], 8:['13:00'] };
+  const allSlots = ['09:00','10:00','11:00','13:00','14:00','15:00','16:00','17:00'];
+
+  function init() {
+    const now = new Date();
+    currentYear = now.getFullYear();
+    currentMonth = now.getMonth();
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    document.getElementById('calMonth').textContent = months[currentMonth] + ' ' + currentYear;
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+    dayNames.forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'cal-day-name';
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+    const first = new Date(currentYear, currentMonth, 1).getDay();
+    const total = new Date(currentYear, currentMonth+1, 0).getDate();
+    const today = new Date();
+    for (let i = 0; i < first; i++) {
+      const el = document.createElement('div'); el.className = 'cal-day empty'; grid.appendChild(el);
+    }
+    for (let d = 1; d <= total; d++) {
+      const el = document.createElement('div');
+      const date = new Date(currentYear, currentMonth, d);
+      const isPast = date < new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const isSun = date.getDay() === 0;
+      const isToday = d === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
+      el.className = 'cal-day' + (isPast||isSun ? ' disabled' : '') + (isToday ? ' today' : '') + (!isPast&&!isSun ? ' has-slots' : '');
+      el.textContent = d;
+      if (!isPast && !isSun) el.onclick = () => selectDate(el, d);
+      grid.appendChild(el);
+    }
+  }
+
+  function selectDate(el, day) {
+    if (selectedDateEl) selectedDateEl.classList.remove('selected');
+    selectedDateEl = el; el.classList.add('selected');
+    state.date = new Date(currentYear, currentMonth, day);
+    renderSlots(day);
+    document.getElementById('slotsCard').classList.remove('hidden');
+    state.time = '';
+    if (selectedSlotEl) { selectedSlotEl.classList.remove('selected'); selectedSlotEl = null; }
+    document.getElementById('btn2').disabled = true;
+  }
+
+  function renderSlots(day) {
+    const grid = document.getElementById('slotsGrid'); grid.innerHTML = '';
+    const blocked = unavailable[day % 10] || [];
+    allSlots.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'slot-btn' + (blocked.includes(t) ? ' unavailable' : '');
+      btn.textContent = t;
+      if (!blocked.includes(t)) btn.onclick = () => selectSlot(btn, t);
+      grid.appendChild(btn);
+    });
+  }
+
+  function selectSlot(btn, t) {
+    if (selectedSlotEl) selectedSlotEl.classList.remove('selected');
+    selectedSlotEl = btn; btn.classList.add('selected');
+    state.time = t;
+    document.getElementById('btn2').disabled = false;
+  }
+
+  function changeMonth(dir) {
+    currentMonth += dir;
+    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    renderCalendar();
+    document.getElementById('slotsCard').classList.add('hidden');
+    state.date = null; state.time = '';
+    document.getElementById('btn2').disabled = true;
+    if (selectedDateEl) { selectedDateEl.classList.remove('selected'); selectedD
